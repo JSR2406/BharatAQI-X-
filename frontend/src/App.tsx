@@ -6,6 +6,7 @@ import HCHOMap from "./pages/HCHOMap";
 import Forecast from "./pages/Forecast";
 import Explainability from "./pages/Explainability";
 import AIAnalyst from "./pages/AIAnalyst";
+import UrbanAssistant from "./pages/UrbanAssistant";
 import About from "./pages/About";
 import "leaflet/dist/leaflet.css";
 import "./index.css";
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="forecast" element={<Forecast />} />
           <Route path="explainability" element={<Explainability />} />
           <Route path="ai-analyst" element={<AIAnalyst />} />
+          <Route path="urban-assistant" element={<UrbanAssistant />} />
           <Route path="about" element={<About />} />
         </Route>
       </Routes>

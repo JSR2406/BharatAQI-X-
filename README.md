@@ -1,151 +1,73 @@
-# BharatAQI-X
+# BharatAQI-X: Urban Air Quality Assistant
 
-A hackathon prototype that explores links between satellite formaldehyde (HCHO) observations and modeled surface air quality in India. The dashboard presents prediction, forecast, hotspot, and explanation views. The local demo generates sample data. Treat the resulting maps and forecasts as exploratory outputs.
-**Bharatiya Antariksh Hackathon 2026 | Problem Statement: HCHO & Surface AQI**
+BharatAQI-X combines an India-focused air-quality dashboard with an urban assistant that helps residents understand city readings, prepare for outdoor activity, and find practical exposure-reduction steps. The assistant is an additional feature; maps, forecasts, explainability, and the original AI analyst remain available.
 
----
+> **Data transparency:** this repository is a prototype. When an application dataset is configured, city readings are drawn from that dataset. Without one, the assistant explicitly labels its bundled example readings as sample demo data—not live sensor observations. Follow official local advisories for real-time or emergency decisions.
 
-## 📁 Project Structure
+## Features
 
-```
-BharatAQI-X/
-├── ml/                    # Machine Learning pipeline
-│   ├── data_loader.py     # Data ingestion + synthetic fallback
-│   ├── feature_engineering.py  # Lag, rolling, interaction features
-│   ├── train_model.py     # RF + XGBoost + LightGBM + Ensemble
-│   ├── hotspot_detection.py    # HCHO hotspots: DBSCAN + ISO Forest
-│   └── explainability.py  # SHAP global + local explanations
-├── agent/
-│   └── agent.py           # LangChain + Qwen3 (Ollama) + Gemini fallback
-├── backend/
-│   ├── app.py             # FastAPI endpoints
-│   └── requirements.txt   # Python dependencies
-├── frontend/              # React + TypeScript + Vite
-│   └── src/
-│       ├── pages/         # Home, AQIMap, HCHOMap, Forecast, Explainability, AIAnalyst, About
-│       ├── components/    # Layout (sidebar navigation)
-│       └── lib/api.ts     # API client + AQI utilities
-├── docker/
-│   ├── Dockerfile.backend
-│   └── docker-compose.yml
-├── data/raw/              # Input CSVs (auto-generated if missing)
-├── data/processed/        # master_dataset.csv
-├── models/                # Serialized .pkl model files
-├── outputs/               # Hotspot CSVs, summaries
-└── figures/               # SHAP plots (PNG)
-```
+- India city AQI dashboard and interactive pollution maps.
+- Forecast, HCHO hotspot, and model explainability views.
+- **Urban air quality assistant:** choose a supported city, ask plain-language questions about AQI, outdoor activity, sensitive groups, pollutants, or forecasts, and receive a readable response with practical next steps.
+- Assistant answers use transparent AQI-band rules and the latest available city dataset reading; the response includes its data source and update timestamp. It does not diagnose illness, infer pollution sources from a single measurement, or claim to forecast from one observation.
+- Responsive React + TypeScript frontend and FastAPI backend. Existing AI Analyst remains a separate feature.
 
----
+## Run locally
 
-## 🚀 Quick Start
+### Backend
 
-### 1. Backend (FastAPI)
 ```bash
 cd backend
+python -m venv .venv
+# Activate the environment, then:
 pip install -r requirements.txt
-
-# Generate data + train models
-cd ../ml
-python data_loader.py          # Generates all 4 datasets
-python feature_engineering.py  # Builds master_dataset.csv
-python train_model.py          # Trains RF/XGBoost/LightGBM/Ensemble
-python hotspot_detection.py    # Detects HCHO hotspots
-python explainability.py       # Generates SHAP plots
-
-# Start API server
-cd ../backend
 uvicorn app:app --reload --port 8000
-# Docs → http://localhost:8000/docs
 ```
 
-### 2. Frontend (React)
+API documentation is available at `http://localhost:8000/docs`. Set `VITE_API_URL` in the frontend environment if the API is hosted somewhere other than `http://localhost:8000`.
+
+### Frontend
+
 ```bash
 cd frontend
 npm install
 npm run dev
-# → http://localhost:3000
 ```
 
-### 3. Docker (Full Stack)
-```bash
-cd docker
-docker-compose up --build
-# Backend  → http://localhost:8000
-# Frontend → http://localhost:3000
-# Ollama   → http://localhost:11434
+Open the Vite URL shown in the terminal. Use **Air Quality Assistant** in the sidebar or visit `/urban-assistant`.
+
+## Assistant endpoint
+
+`POST /assistant/chat`
+
+```json
+{
+  "city": "Delhi",
+  "question": "Is it safe to exercise outdoors today?"
+}
 ```
 
----
+The response contains the selected city, available AQI/category, answer, recommendations, data-source label, timestamp, and health-information disclaimer. Supported cities are returned by `GET /cities`. Invalid cities and empty/oversized prompts receive validation errors.
 
-## 🌐 API Endpoints
+## Data and health limitations
 
-| Method | Endpoint    | Description |
-|--------|-------------|-------------|
-| GET    | `/predict`  | Predict surface AQI |
-| GET    | `/forecast` | 7–30 day AQI forecast |
-| GET    | `/hotspots` | HCHO hotspot clusters |
-| GET    | `/explain`  | SHAP feature importance |
-| POST   | `/analyze`  | AI agent analysis |
-| GET    | `/map-data` | Geospatial dashboard data |
+- `data/processed/master_dataset.csv` is optional; the backend uses its latest city row when available. It must contain at least `city` and `aqi` columns; pollutant fields such as `pm25`, `pm10`, and `no2` are optional.
+- Without the dataset, preconfigured example AQI values are demo-only and are labelled as such in assistant responses. They are not current measurements.
+- Air-quality thresholds are informational, and individual health risks vary. The assistant is not medical advice. For symptoms or urgent risk, contact a healthcare professional or follow local public-health guidance.
+- Existing forecasts and mock dashboard data are exploratory prototypes, not guaranteed predictions or official observations.
 
----
+## Project structure
 
-## 🤖 AI Agent
-
-The agent uses LangChain with:
-- **Primary**: Ollama + Qwen3 (local, no API key needed)
-- **Fallback**: Google Gemini 1.5 Flash (`GOOGLE_API_KEY`)
-- **Demo mode**: Built-in mock responses (no LLM required)
-
-```bash
-# Install Ollama + pull Qwen3
-curl -fsSL https://ollama.com/install.sh | sh
-ollama pull qwen3
+```text
+agent/                 Existing AI analyst
+backend/app.py         FastAPI data and model endpoints
+backend/urban_assistant.py  Assistant guidance endpoint logic
+frontend/src/pages/    Dashboard pages including UrbanAssistant
+frontend/src/lib/api.ts Frontend API client
+ml/                    Data and model pipeline
+data/                  Optional input and processed datasets
 ```
 
----
+## Existing dashboard routes
 
-## 📊 ML Models
-
-| Model        | R² Target | Notes |
-|-------------|-----------|-------|
-| RandomForest | >0.82    | Baseline |
-| XGBoost      | >0.87    | Best single model |
-| LightGBM     | >0.88    | Fastest training |
-| **Ensemble** | **>0.90**| XGB+LGB weighted 2:1 |
-
----
-
-## 🗺️ Pages
-
-| Page | Description |
-|------|-------------|
-| Home | National AQI dashboard, rankings |
-| AQI Map | Interactive Leaflet map with city markers |
-| HCHO Map | Sentinel-5P hotspot visualization |
-| Forecast | 7–30 day predictions with Plotly charts |
-| Explainability | SHAP global/local explanations |
-| AI Analyst | LangChain agent with interactive sliders |
-| About | Architecture, API docs, data sources |
-
----
-
-## 🌍 Environment Variables
-
-```env
-GOOGLE_API_KEY=your_key      # For Gemini fallback
-OLLAMA_HOST=http://localhost:11434
-VITE_API_URL=http://localhost:8000
-```
-
----
-
-## 📦 Deployment
-
-- **Backend**: Render.com (Docker or Python buildpack)
-- **Frontend**: Vercel (`npm run build` → `/dist`)
-- **Ollama**: Self-hosted or Replicate API
-
----
-
-*Built for Bharatiya Antariksh Hackathon 2026 | ISRO*
+`/` · `/aqi-map` · `/hcho-map` · `/forecast` · `/explainability` · `/ai-analyst` · `/urban-assistant` · `/about`
