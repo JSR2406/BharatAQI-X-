@@ -35,7 +35,7 @@ export default function Explainability() {
           <Brain size={22} color="#8b5cf6" /> Explainable AI — SHAP Analysis
         </h1>
         <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-          SHAP (SHapley Additive exPlanations) global and local model explanations
+          Illustrative SHAP chart fixtures only; not generated from a verified model or evidence of pollution causality.
         </p>
       </div>
 
@@ -82,7 +82,7 @@ export default function Explainability() {
             layout={{
               paper_bgcolor: "transparent", plot_bgcolor: "transparent",
               font: { color: "#94a3b8", family: "Inter", size: 10 },
-              yaxis: { gridcolor: "#1e2d40", title: "AQI contribution" },
+              yaxis: { gridcolor: "#1e2d40", title: { text: "Example AQI contribution" } },
               xaxis: { tickangle: -30 },
               margin: { t: 20, b: 80, l: 50, r: 10 },
               height: 300,

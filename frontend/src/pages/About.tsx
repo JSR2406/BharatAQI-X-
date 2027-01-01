@@ -15,7 +15,7 @@ export default function About() {
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 20 }}>
         {[
-          { icon: Satellite, title: "Data Sources", color: "#3b82f6", items: ["Sentinel-5P (ESA/ISRO)","OpenAQ / CPCB Ground Stations","NASA FIRMS Fire Data","ERA5 Reanalysis Weather"] },
+          { icon: Satellite, title: "Planned data sources", color: "#3b82f6", items: ["Sentinel-5P (ESA/ISRO)","OpenAQ / CPCB Ground Stations","NASA FIRMS Fire Data","ERA5 Reanalysis Weather"] },
           { icon: Zap, title: "ML Pipeline", color: "#8b5cf6", items: ["XGBoost + LightGBM Ensemble","SHAP Explainability","DBSCAN Hotspot Clustering","Isolation Forest Anomaly Detection"] },
         ].map(({ icon: Icon, title, color, items }) => (
           <div key={title} className="glass-card" style={{ padding: 20 }}>
@@ -38,14 +38,14 @@ export default function About() {
           Development of Surface AQI & Identification of HCHO Hotspots over India using Satellite Data.
           This project addresses India's critical air quality crisis by combining satellite atmospheric data
           (Sentinel-5P), ground observations (CPCB/OpenAQ), fire data (NASA FIRMS), and weather data (ERA5)
-          to build a production-grade, explainable AI platform for AQI prediction and HCHO hotspot detection.
+          to explore a prototype explainable AI platform for AQI prediction and HCHO hotspot detection.
         </p>
       </div>
 
       <div className="glass-card" style={{ padding: 20 }}>
         <h3 style={{ fontSize: 13, fontWeight: 600, marginBottom: 14 }}>API Endpoints</h3>
         {[
-          { method: "GET",  path: "/predict",   desc: "Predict surface AQI from pollutant inputs" },
+          { method: "POST", path: "/predict",   desc: "Predict surface AQI from pollutant inputs" },
           { method: "GET",  path: "/forecast",  desc: "7–30 day AQI forecast for a city" },
           { method: "GET",  path: "/hotspots",  desc: "HCHO hotspot clusters (DBSCAN/ISO)" },
           { method: "GET",  path: "/explain",   desc: "SHAP global/local feature importance" },

@@ -5,31 +5,14 @@ import { aqiColor, aqiCategory } from "../lib/api";
 const DEFAULT = { city: "Delhi", aqi: 285, pm25: 120, pm10: 210, no2: 68, so2: 22, co: 2.1, o3: 45, hcho: 6.2e-5, temperature: 18, humidity: 75, wind_speed: 1.2, fire_count: 8 };
 
 function mockAnalysis(d: typeof DEFAULT) {
-  return `**ROOT CAUSE ANALYSIS**
-AQI ${d.aqi} (${aqiCategory(d.aqi)}) in ${d.city}: vehicular ~45%, industrial ~25%, biomass burning (${d.fire_count} fires) ~15%, secondary aerosols ~15%. Wind ${d.wind_speed} m/s insufficient for dispersion.
+  return `**ILLUSTRATIVE INPUT SUMMARY**
+${d.city}: entered AQI ${d.aqi} (${aqiCategory(d.aqi)}), PM2.5 ${d.pm25}, NO2 ${d.no2}, temperature ${d.temperature} °C, wind ${d.wind_speed} m/s, fire-count input ${d.fire_count}.
 
-**48-HOUR PREDICTION**
-${d.wind_speed < 3 ? "Stagnant conditions → pollution persists." : "Improving winds → gradual improvement."} Expected AQI: ${Math.max(0, d.aqi - 30).toFixed(0)}–${(d.aqi + 25).toFixed(0)}.
+**LIMITATIONS**
+These are hypothetical or user-entered inputs, not official city measurements. The prototype cannot attribute emissions to sources, make a reliable forecast, determine government restrictions, or provide individual medical advice.
 
-**HEALTH EFFECTS**
-• General: Avoid outdoor exposure
-• Children/elderly: Stay indoors
-• Asthma/COPD: Use rescue inhaler; no outdoor exertion
-• Pregnant: HEPA purifier indoors
-
-**GOVERNMENT ADVICE (GRAP)**
-• GRAP Stage ${d.aqi > 300 ? "III–IV" : d.aqi > 200 ? "II" : "I"} activation
-• Halt construction >500m²; odd-even vehicles
-• Issue advisory via Sameer App / SAFAR
-
-**CITIZEN ADVICE**
-• N95/KN95 mask for all outdoor activity
-• HEPA purifier indoors; windows closed
-• Avoid exercise 6–10 AM
-
-**ENVIRONMENTAL INSIGHT**
-HCHO ${(d.hcho as number).toExponential(2)} mol/m² — ${(d.hcho as number) > 5e-5 ? "ELEVATED" : "MODERATE"}.
-${d.fire_count} fires ${d.fire_count > 10 ? "significantly" : "marginally"} contributing to PM2.5 via long-range transport.`;
+**NEXT STEPS**
+Check official local air-quality and public-health advisories before making outdoor activity decisions. If you need personal health advice, consult a healthcare professional.`;
 }
 
 export default function AIAnalyst() {
@@ -50,7 +33,7 @@ export default function AIAnalyst() {
         <h1 style={{ fontSize: 22, fontWeight: 700, display: "flex", alignItems: "center", gap: 10 }}>
           <Cpu size={22} color="#8b5cf6" /> AI Environmental Analyst
         </h1>
-        <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>Powered by LangChain + Qwen3 (Ollama) with Gemini fallback</p>
+        <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>Local illustrative input summary; no LLM or live sensor call is made.</p>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "320px 1fr", gap: 20 }}>
@@ -87,7 +70,7 @@ export default function AIAnalyst() {
           <button className="btn-primary" onClick={analyze} disabled={loading}
             style={{ width: "100%", marginTop: 12, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
             {loading ? <Loader2 size={16} /> : <Send size={16} />}
-            {loading ? "Analyzing…" : "Analyze with AI"}
+            {loading ? "Analyzing…" : "Summarize example inputs"}
           </button>
         </div>
 
@@ -98,7 +81,7 @@ export default function AIAnalyst() {
               <p>Configure parameters and click Analyze</p>
             </div>
           )}
-          {loading && <div style={{ textAlign: "center", marginTop: 80 }}><Loader2 size={36} color="#3b82f6" /><p style={{ marginTop: 16, color: "var(--text-muted)", fontSize: 13 }}>Qwen3 analyzing…</p></div>}
+          {loading && <div style={{ textAlign: "center", marginTop: 80 }}><Loader2 size={36} color="#3b82f6" /><p style={{ marginTop: 16, color: "var(--text-muted)", fontSize: 13 }}>Preparing example summary…</p></div>}
           {analysis && !loading && (
             <div className="animate-fadeIn">
               {analysis.split("\n\n").map((para, i) => (

@@ -1,11 +1,11 @@
-import { Satellite, Wind, Flame, AlertTriangle, TrendingDown, Activity } from "lucide-react";
+import { Satellite, Wind, AlertTriangle, TrendingDown, Activity } from "lucide-react";
 import { aqiColor, aqiCategory, INDIA_CITIES_MOCK } from "../lib/api";
 
 const STATS = [
-  { label: "Cities Monitored", value: "30+",   icon: Activity,     color: "#3b82f6" },
-  { label: "Avg National AQI",  value: "162",   icon: AlertTriangle, color: "#f59e0b" },
-  { label: "HCHO Hotspots",     value: "47",    icon: Wind,          color: "#8b5cf6" },
-  { label: "Active Fires",      value: "1,204", icon: Flame,         color: "#ef4444" },
+  { label: "Example cities", value: String(INDIA_CITIES_MOCK.length), icon: Activity, color: "#3b82f6" },
+  { label: "Mean example AQI", value: String(Math.round(INDIA_CITIES_MOCK.reduce((sum, c) => sum + c.aqi, 0) / INDIA_CITIES_MOCK.length)), icon: AlertTriangle, color: "#f59e0b" },
+  { label: "HCHO observations", value: "Demo", icon: Wind, color: "#8b5cf6" },
+  { label: "Live monitoring", value: "Unverified", icon: Satellite, color: "#64748b" },
 ];
 
 export default function Home() {
@@ -27,12 +27,12 @@ export default function Home() {
         </div>
         <p style={{ color: "var(--text-muted)", fontSize: 14, maxWidth: 600 }}>
           Explainable Satellite-to-Surface Air Quality Digital Twin for India.
-          Powered by Sentinel-5P, XGBoost/LightGBM, SHAP, and Agentic AI.
+          Prototype exploring satellite data, machine learning and explainability. The figures below are bundled examples, not live measurements or national statistics.
         </p>
       </div>
 
       {/* Stats */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 16, marginBottom: 28 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 16, marginBottom: 28 }}>
         {STATS.map(({ label, value, icon: Icon, color }) => (
           <div key={label} className="stat-card" style={{ padding: 20 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
@@ -51,7 +51,7 @@ export default function Home() {
         {/* Worst cities */}
         <div className="glass-card" style={{ padding: 20 }}>
           <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 16, display: "flex", alignItems: "center", gap: 8 }}>
-            <AlertTriangle size={15} color="#ef4444" /> Most Polluted Cities
+            <AlertTriangle size={15} color="#ef4444" /> Highest example AQI
           </h3>
           {worst.map((city, i) => (
             <div key={city.name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 0", borderBottom: i < 4 ? "1px solid var(--border)" : "none" }}>
@@ -72,7 +72,7 @@ export default function Home() {
         {/* Best cities */}
         <div className="glass-card" style={{ padding: 20 }}>
           <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 16, display: "flex", alignItems: "center", gap: 8 }}>
-            <TrendingDown size={15} color="#10b981" /> Cleanest Cities
+            <TrendingDown size={15} color="#10b981" /> Lowest example AQI
           </h3>
           {best.map((city, i) => (
             <div key={city.name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 0", borderBottom: i < 4 ? "1px solid var(--border)" : "none" }}>

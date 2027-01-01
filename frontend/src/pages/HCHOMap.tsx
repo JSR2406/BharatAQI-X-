@@ -31,7 +31,7 @@ export default function HCHOMap() {
           <Wind size={22} color="#8b5cf6" /> HCHO Hotspot Map
         </h1>
         <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-          Formaldehyde (HCHO) hotspots detected from Sentinel-5P satellite data using DBSCAN + Isolation Forest
+          Illustrative formaldehyde (HCHO) map using bundled sample points, not verified Sentinel-5P observations or current hotspots.
         </p>
       </div>
 
@@ -39,7 +39,7 @@ export default function HCHOMap() {
       <div className="glass-card" style={{ padding: "10px 16px", marginBottom: 16, display: "flex", gap: 20, alignItems: "center" }}>
         <AlertTriangle size={14} color="#f59e0b" />
         <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
-          Larger circles = higher HCHO concentration. Purple = extreme hotspot (industrial/biomass burning)
+          Larger circles = higher example HCHO value. Colors are visualization bands only; they do not establish pollution source or health risk.
         </span>
         <div style={{ display: "flex", gap: 12, marginLeft: "auto" }}>
           {[
@@ -80,11 +80,11 @@ export default function HCHOMap() {
 
       {/* Hotspot table */}
       <div className="glass-card" style={{ padding: 20 }}>
-        <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 14 }}>Top HCHO Hotspots by State</h3>
+        <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 14 }}>Ranked example HCHO points</h3>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead>
             <tr style={{ color: "var(--text-muted)", fontSize: 11 }}>
-              {["Rank","State","HCHO (mol/m²)","Cluster","Risk Level"].map(h => (
+              {["Rank","State","HCHO (mol/m²)","Cluster","Display band"].map(h => (
                 <th key={h} style={{ textAlign: "left", padding: "6px 12px", borderBottom: "1px solid var(--border)" }}>{h}</th>
               ))}
             </tr>
