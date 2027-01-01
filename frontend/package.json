@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:entry": "node --test tests/entrypoint.test.mjs"
   },
   "dependencies": {
     "@types/leaflet": "^1.9.21",

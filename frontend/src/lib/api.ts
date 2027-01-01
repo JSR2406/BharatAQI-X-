@@ -1,9 +1,18 @@
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://localhost:8000" : "/api");
 
 async function apiFetch(path: string, options?: RequestInit) {
-  const res = await fetch(`${API_BASE}${path}`, options);
-  if (!res.ok) throw new Error(`API error ${res.status}: ${res.statusText}`);
-  return res.json();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(`${API_BASE}${path}`, { ...options, signal: controller.signal });
+    if (!res.ok) throw new Error(`API error ${res.status}`);
+    return await res.json();
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("Data service timed out.");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const postJson = (path: string, body: object) => apiFetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

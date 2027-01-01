@@ -59,8 +59,15 @@ def _load_resources():
         logger.info("Hotspot data loaded: %s rows", len(HOTSPOT_DATA))
     master_path = BASE_DIR / "data" / "processed" / "master_dataset.csv"
     if master_path.exists():
-        MASTER_DF = pd.read_csv(master_path, parse_dates=["date"])
-        logger.info("Master dataset loaded: %s rows", len(MASTER_DF))
+        try:
+            MASTER_DF = pd.read_csv(master_path)
+            if "date" in MASTER_DF.columns:
+                MASTER_DF["date"] = pd.to_datetime(MASTER_DF["date"], errors="coerce", utc=True)
+            logger.info("Master dataset loaded: %s rows", len(MASTER_DF))
+        except (ValueError, OSError, pd.errors.ParserError):
+            # An unreadable configured file must not silently become demo data.
+            MASTER_DF = pd.DataFrame()
+            logger.warning("Configured master dataset is unavailable")
 
 
 @app.on_event("startup")
@@ -235,15 +242,32 @@ def ai_analyze(req: AnalyzeRequest):
         raise HTTPException(status_code=500, detail=str(exc))
 
 
+from urban_assistant import build_router, city_snapshot
+
+
 @app.get("/map-data", tags=["Map"])
-def get_map_data(pollutant: str = Query("aqi", enum=["aqi", "pm25", "HCHO", "no2", "fire"])):
-    if MASTER_DF is not None:
-        latest = MASTER_DF.sort_values("date").groupby("city").last().reset_index()
-        col = pollutant if pollutant in latest.columns else "aqi"
-        records = latest[["city", "latitude", "longitude", col]].dropna().to_dict(orient="records")
-    else:
-        records = [{"city": "Delhi", "latitude": 28.61, "longitude": 77.21, pollutant: 285}, {"city": "Mumbai", "latitude": 19.08, "longitude": 72.88, pollutant: 120}, {"city": "Kolkata", "latitude": 22.57, "longitude": 88.36, pollutant: 198}, {"city": "Chennai", "latitude": 13.08, "longitude": 80.27, pollutant: 95}, {"city": "Bangalore", "latitude": 12.97, "longitude": 77.59, pollutant: 88}]
-    return {"pollutant": pollutant, "data": records}
+def get_map_data(pollutant: str = Query("aqi")):
+    if pollutant not in {"aqi", "pm25", "HCHO", "no2", "fire"}:
+        raise HTTPException(400, "Unsupported pollutant")
+    records = []
+    for city, (lat, lon) in CITY_COORDS.items():
+        if pollutant == "aqi":
+            snap = city_snapshot(MASTER_DF, city, _aqi_category)
+            records.append({"city": city, "latitude": lat, "longitude": lon, **snap})
+        elif MASTER_DF is not None and {"city", pollutant}.issubset(MASTER_DF.columns):
+            rows = MASTER_DF.loc[MASTER_DF["city"] == city]
+            if "date" in rows:
+                rows = rows.sort_values("date", na_position="first")
+            if rows.empty:
+                continue
+            try:
+                val = float(rows.iloc[-1][pollutant])
+            except (TypeError, ValueError):
+                continue
+            if np.isfinite(val) and val >= 0:
+                records.append({"city": city, "latitude": lat, "longitude": lon, pollutant: val})
+    source = "Configured dataset (freshness and provenance unverified)" if MASTER_DF is not None else "Bundled examples (not current observations)"
+    return {"pollutant": pollutant, "source": source, "data": records}
 
 
-from urban_assistant import router as urban_assistant_router
+app.include_router(build_router(lambda: MASTER_DF, CITY_COORDS, _aqi_category))
