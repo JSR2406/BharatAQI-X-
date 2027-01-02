@@ -18,6 +18,31 @@ class AssistantTests(unittest.TestCase):
     def ask(self, city="Delhi", question="What is the AQI?"):
         return self.client.post("/assistant/chat", json={"city": city, "question": question})
 
+    def test_legacy_services_fail_closed_without_validated_evidence(self):
+        with patch.object(backend, "MODEL", object()), patch.object(backend, "HOTSPOT_DATA", object()):
+            for path in ("/forecast?city=Delhi", "/hotspots", "/explain"):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.json()["detail"]["status"], "unavailable")
+            response = self.client.post("/predict", json={"city": "Delhi", "date": "2027-01-02"})
+            self.assertEqual(response.status_code, 503)
+
+    def test_analysis_only_summarizes_and_honors_opt_out(self):
+        response = self.client.post("/analyze", json={"city": "Delhi", "aqi": 140})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["source"], "User-entered illustrative inputs")
+        self.assertTrue(response.json()["is_demo"])
+        self.assertIn("not verified", response.json()["analysis"])
+        self.assertEqual(self.client.post("/analyze", json={"city": "Delhi", "aqi": 140, "use_mock": False}).status_code, 503)
+        self.assertEqual(self.client.post("/analyze", json={"city": "Delhi", "aqi": -3}).status_code, 422)
+
+    def test_startup_never_loads_unreviewed_binary_model(self):
+        with patch.object(backend, "MODEL", object()), patch.object(backend, "HOTSPOT_DATA", object()), patch.object(backend, "MASTER_DF", None):
+            with patch("pathlib.Path.exists", return_value=False):
+                backend._load_resources()
+            self.assertIsNone(backend.MODEL)
+            self.assertIsNone(backend.HOTSPOT_DATA)
+
     def test_demo_is_explicit_and_no_fake_time(self):
         with patch.object(backend, "MASTER_DF", None):
             data = self.ask().json()
