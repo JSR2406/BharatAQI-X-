@@ -25,7 +25,7 @@ export default function Layout() {
         <nav className="sidebar-nav" aria-label="Main navigation">
           {navItems.map(({ to, icon: Icon, label }) => <NavLink key={to} to={to} end={to === "/"} className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}><Icon size={16} /><span>{label}</span></NavLink>)}
         </nav>
-        <div className="sidebar-status"><div className="status-line"><div className="status-dot" /><span>Air quality monitoring</span></div><div className="status-source"><Activity size={11} /> City readings · India</div></div>
+        <div className="sidebar-status"><div className="status-line"><div className="status-dot" /><span>Prototype · no live monitor</span></div><div className="status-source"><Activity size={11} /> Example / dataset readings</div></div>
       </aside>
       <main className="app-main"><Outlet /></main>
     </div>

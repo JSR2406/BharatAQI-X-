@@ -1,10 +1,9 @@
-import { useState } from "react";
 import { MapContainer, TileLayer, CircleMarker, Popup } from "react-leaflet";
 import { aqiColor, aqiCategory, INDIA_CITIES_MOCK } from "../lib/api";
 import { Map as MapIcon } from "lucide-react";
 
 export default function AQIMap() {
-  const [cities] = useState(INDIA_CITIES_MOCK);
+  const cities = INDIA_CITIES_MOCK;
 
   return (
     <div className="animate-fadeIn">
@@ -13,7 +12,7 @@ export default function AQIMap() {
           <MapIcon size={22} color="#3b82f6" /> AQI Map — India
         </h1>
         <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-          Real-time surface AQI across 30+ Indian cities from OpenAQ / CPCB stations
+          Bundled example city values only; not current OpenAQ / CPCB station measurements. Follow official local advisories.
         </p>
       </div>
 
@@ -68,7 +67,7 @@ export default function AQIMap() {
                     </span>
                   </div>
                   <div style={{ fontSize: 11, color: "#666" }}>
-                    Lat: {city.latitude.toFixed(2)} | Lon: {city.longitude.toFixed(2)}
+                    Example value · Lat: {city.latitude.toFixed(2)} | Lon: {city.longitude.toFixed(2)}
                   </div>
                 </div>
               </Popup>
@@ -78,10 +77,9 @@ export default function AQIMap() {
       </div>
 
       {/* City grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 10, marginTop: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: 10, marginTop: 16 }}>
         {cities.map(city => (
-          <div key={city.name} className="stat-card" style={{ padding: "12px 14px", cursor: "pointer" }}
-               onClick={() => {}}>
+          <div key={city.name} className="stat-card" style={{ padding: "12px 14px", }}>
             <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>{city.name}</div>
             <div style={{ fontSize: 20, fontWeight: 800, color: aqiColor(city.aqi) }}>{city.aqi}</div>
             <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{aqiCategory(city.aqi)}</div>

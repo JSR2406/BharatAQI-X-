@@ -6,7 +6,7 @@ import { aqiColor, aqiCategory, INDIA_CITIES_MOCK } from "../lib/api";
 function genForecast(baseAqi: number, days: number) {
   return Array.from({ length: days }, (_, i) => ({
     day: i + 1,
-    aqi: Math.max(0, Math.min(500, baseAqi + (Math.random() - 0.48) * 25 + i * 0.5)),
+    aqi: Math.max(0, Math.min(500, baseAqi + Math.sin(i * 0.8) * 12 + i * 0.5)),
   }));
 }
 
@@ -25,7 +25,7 @@ export default function Forecast() {
           <TrendingUp size={22} color="#10b981" /> AQI Forecast
         </h1>
         <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 4 }}>
-          7–30 day AQI forecast using ensemble ML model (XGBoost + LightGBM)
+          Deterministic demonstration curve derived from example AQI values. Not a trained-model forecast, official prediction or planning advice.
         </p>
       </div>
 
@@ -39,12 +39,12 @@ export default function Forecast() {
           </select>
         </div>
         <div>
-          <label style={{ fontSize: 12, color: "var(--text-muted)", display: "block", marginBottom: 6 }}>Forecast Days: {days}</label>
+          <label style={{ fontSize: 12, color: "var(--text-muted)", display: "block", marginBottom: 6 }}>Example Days: {days}</label>
           <input type="range" min={3} max={30} value={days} onChange={e => setDays(+e.target.value)}
             style={{ width: 180 }} />
         </div>
         <div className="stat-card" style={{ marginLeft: "auto", padding: "12px 20px", textAlign: "center" }}>
-          <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>Current AQI</div>
+          <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>Example AQI</div>
           <div style={{ fontSize: 28, fontWeight: 800, color: aqiColor(base) }}>{base}</div>
           <div style={{ fontSize: 11, color: aqiColor(base) }}>{aqiCategory(base)}</div>
         </div>
@@ -60,21 +60,21 @@ export default function Forecast() {
               marker: { color: values.map(v => aqiColor(v)), size: 7 },
               fill: "tozeroy",
               fillcolor: "rgba(59,130,246,0.08)",
-              name: "Predicted AQI",
+              name: "Illustrative AQI",
             },
             {
               x: labels,
-              y: values.map(v => v + 20),
+              y: values.map(v => Math.min(500, v + 20)),
               type: "scatter", mode: "lines",
               line: { dash: "dot", color: "rgba(59,130,246,0.3)", width: 1 },
-              name: "Upper bound",
+              name: "Illustrative +20",
             },
             {
               x: labels,
               y: values.map(v => Math.max(0, v - 20)),
               type: "scatter", mode: "lines",
               line: { dash: "dot", color: "rgba(59,130,246,0.3)", width: 1 },
-              name: "Lower bound",
+              name: "Illustrative −20",
               fill: "tonexty",
               fillcolor: "rgba(59,130,246,0.05)",
             },
@@ -83,7 +83,7 @@ export default function Forecast() {
             paper_bgcolor: "transparent", plot_bgcolor: "transparent",
             font: { color: "#64748b", family: "Inter" },
             xaxis: { gridcolor: "#1e2d40", tickfont: { size: 11 } },
-            yaxis: { gridcolor: "#1e2d40", tickfont: { size: 11 }, title: "AQI" },
+            yaxis: { gridcolor: "#1e2d40", tickfont: { size: 11 }, title: { text: "AQI" } },
             legend: { orientation: "h", y: -0.15 },
             margin: { t: 10, b: 40, l: 50, r: 10 },
             height: 320,
@@ -95,7 +95,7 @@ export default function Forecast() {
 
       {/* Forecast table */}
       <div className="glass-card" style={{ padding: 20 }}>
-        <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 14 }}>Daily Forecast — {city}</h3>
+        <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 14 }}>Illustrative scenario — {city}</h3>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", gap: 8 }}>
           {forecast.slice(0, 7).map(f => (
             <div key={f.day} className="stat-card" style={{ padding: "12px 8px", textAlign: "center" }}>
