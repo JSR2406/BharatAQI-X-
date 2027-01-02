@@ -1,17 +1,15 @@
 """
 BharatAQI-X: FastAPI backend for air quality data, forecasts, explainability, and urban guidance.
 """
-import logging, json, os, sys
+import logging, sys
 from pathlib import Path
-from typing import Optional, List
-from datetime import date, datetime
+from datetime import datetime, timezone
 
 import numpy as np
 import pandas as pd
-import joblib
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODELS_DIR = BASE_DIR / "models"
@@ -32,7 +30,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -44,19 +42,11 @@ MASTER_DF = None
 
 def _load_resources():
     global MODEL, HOTSPOT_DATA, MASTER_DF
-    try:
-        model_path = MODELS_DIR / "lightgbm_model.pkl"
-        if model_path.exists():
-            MODEL = joblib.load(model_path)
-            logger.info("Model loaded")
-        else:
-            logger.warning("No trained model found; predictions will use heuristics")
-    except Exception as exc:
-        logger.error("Model load error: %s", exc)
-    hotspot_path = OUTPUTS / "hcho_hotspots_full.csv"
-    if hotspot_path.exists():
-        HOTSPOT_DATA = pd.read_csv(hotspot_path)
-        logger.info("Hotspot data loaded: %s rows", len(HOTSPOT_DATA))
+    # Historical serialized models and SHAP/hotspot outputs have not been bound
+    # to a reviewed model/data manifest. Do not unpickle or present them as live.
+    MODEL = None
+    HOTSPOT_DATA = None
+    MASTER_DF = None
     master_path = BASE_DIR / "data" / "processed" / "master_dataset.csv"
     if master_path.exists():
         try:
@@ -75,9 +65,13 @@ async def startup():
     _load_resources()
 
 
-class PredictRequest(BaseModel):
-    city: str = Field(..., example="Delhi")
-    date: str = Field(..., example="2024-06-15")
+class BoundedInput(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False, extra="forbid")
+
+
+class PredictRequest(BoundedInput):
+    city: str = Field(..., min_length=1, max_length=80, example="Delhi")
+    date: str = Field(..., min_length=1, max_length=32, example="2024-06-15")
     pm25: float = Field(0, ge=0, le=1000)
     pm10: float = Field(0, ge=0, le=1000)
     no2: float = Field(0, ge=0, le=500)
@@ -94,9 +88,9 @@ class PredictRequest(BaseModel):
     longitude: float = Field(77.2)
 
 
-class AnalyzeRequest(BaseModel):
-    city: str = Field(..., example="Delhi")
-    aqi: float = Field(..., example=200)
+class AnalyzeRequest(BoundedInput):
+    city: str = Field(..., min_length=1, max_length=80, example="Delhi")
+    aqi: float = Field(..., ge=0, le=500, example=200)
     pm25: float = Field(0)
     pm10: float = Field(0)
     no2: float = Field(0)
@@ -108,7 +102,7 @@ class AnalyzeRequest(BaseModel):
     humidity: float = Field(60)
     wind_speed: float = Field(2)
     fire_count: int = Field(0)
-    date: str = Field("2024-01-01")
+    date: str = Field("2024-01-01", min_length=1, max_length=32)
     use_mock: bool = Field(True)
 
 
@@ -131,23 +125,9 @@ def _aqi_category(aqi: float) -> str:
     return "Severe"
 
 
-def _heuristic_aqi(req: PredictRequest) -> float:
-    return min(500, max(0, req.pm25 * 1.5 + req.no2 * 0.5 + req.so2 * 0.3 + req.co * 20 + req.pm10 * 0.3 + req.fire_count * 2))
-
-
-def _build_feature_vector(req: PredictRequest) -> dict:
-    dt = pd.to_datetime(req.date)
-    return {
-        "pm25": req.pm25, "pm10": req.pm10, "no2": req.no2,
-        "so2": req.so2, "co": req.co, "o3": req.o3, "HCHO": req.HCHO,
-        "temperature": req.temperature, "humidity": req.humidity,
-        "pressure": req.pressure, "wind_speed": req.wind_speed,
-        "latitude": req.latitude, "longitude": req.longitude,
-        "month": dt.month, "fire_count": req.fire_count,
-        "day_of_year": dt.day_of_year, "is_weekend": int(dt.weekday() >= 5),
-        "month_sin": np.sin(2 * np.pi * dt.month / 12),
-        "month_cos": np.cos(2 * np.pi * dt.month / 12),
-    }
+def unavailable(message: str):
+    """Typed failure without exposing internal paths, credentials, or fake data."""
+    raise HTTPException(status_code=503, detail={"status": "unavailable", "reason": message})
 
 
 @app.get("/", tags=["Root"])
@@ -157,7 +137,7 @@ def root():
 
 @app.get("/health", tags=["Health"])
 def health():
-    return {"status": "healthy", "model_loaded": MODEL is not None, "hotspot_data": HOTSPOT_DATA is not None, "timestamp": datetime.utcnow().isoformat()}
+    return {"status": "healthy", "model_loaded": False, "hotspot_data": False, "release": "educational_reviewer", "timestamp": datetime.now(timezone.utc).isoformat()}
 
 
 @app.get("/cities", tags=["Reference"])
@@ -167,79 +147,39 @@ def get_cities():
 
 @app.post("/predict", tags=["Prediction"])
 def predict_aqi(req: PredictRequest):
-    try:
-        if MODEL is not None:
-            feats = _build_feature_vector(req)
-            X = pd.DataFrame([feats])
-            cols = [c for c in X.columns if c in (MODEL.feature_name_() if hasattr(MODEL, "feature_name_") else X.columns)]
-            predicted_aqi = float(MODEL.predict(X.reindex(columns=cols if cols else X.columns, fill_value=0))[0])
-        else:
-            predicted_aqi = _heuristic_aqi(req)
-        return {"city": req.city, "date": req.date, "predicted_aqi": round(predicted_aqi, 1), "category": _aqi_category(predicted_aqi), "model_used": "LightGBM" if MODEL else "heuristic", "input_summary": {"pm25": req.pm25, "pm10": req.pm10, "no2": req.no2, "HCHO": req.HCHO}}
-    except Exception as exc:
-        logger.exception("/predict error")
-        raise HTTPException(status_code=500, detail=str(exc))
+    unavailable("No validated model artifact and feature/data manifest is available.")
 
 
 @app.get("/forecast", tags=["Prediction"])
-def forecast_aqi(city: str = Query(..., example="Delhi"), days: int = Query(7, ge=1, le=30)):
-    try:
-        if MASTER_DF is not None and city in MASTER_DF["city"].values:
-            city_df = MASTER_DF[MASTER_DF["city"] == city].sort_values("date")
-            last_known = city_df["aqi"].tail(30).values
-            trend, base_aqi = np.polyfit(range(len(last_known)), last_known, 1)[0], last_known[-1]
-        else:
-            base_aqi, trend = 150.0, 0.0
-        forecast = []
-        for i in range(1, days + 1):
-            pred_aqi = max(0, min(500, base_aqi + trend * i + np.random.normal(0, 8)))
-            forecast.append({"day": i, "aqi": round(pred_aqi, 1), "category": _aqi_category(pred_aqi)})
-        return {"city": city, "forecast_days": days, "forecast": forecast}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+def forecast_aqi(city: str = Query(..., min_length=1, max_length=80), days: int = Query(7, ge=1, le=30)):
+    unavailable("No independently evaluated forecasting model or verified data window is available.")
 
 
 @app.get("/hotspots", tags=["Hotspots"])
-def get_hotspots(top_n: int = Query(50, ge=1, le=500), method: str = Query("any", enum=["pct", "dbscan", "iso", "any"]), min_hcho: float = Query(0.0, ge=0)):
-    try:
-        if HOTSPOT_DATA is None:
-            mock = [{"latitude": 28.6, "longitude": 77.2, "HCHO": 8.2e-5, "state": "Delhi", "cluster": 0}, {"latitude": 30.2, "longitude": 75.8, "HCHO": 7.1e-5, "state": "Punjab", "cluster": 1}, {"latitude": 25.3, "longitude": 83.0, "HCHO": 6.8e-5, "state": "Uttar Pradesh", "cluster": 2}]
-            return {"count": len(mock), "hotspots": mock, "method": method}
-        df = HOTSPOT_DATA.copy()
-        if method == "pct": mask = df.get("is_hotspot_pct", pd.Series(False, index=df.index))
-        elif method == "dbscan": mask = df.get("cluster", pd.Series(-1, index=df.index)) >= 0
-        elif method == "iso": mask = df.get("is_hotspot_iso", pd.Series(False, index=df.index))
-        else: mask = df.get("hotspot_any", pd.Series(False, index=df.index))
-        if "HCHO" in df.columns: df = df[df["HCHO"] >= min_hcho]
-        hotspots = df[mask].nlargest(top_n, "HCHO") if "HCHO" in df.columns else df[mask].head(top_n)
-        return {"count": len(hotspots), "method": method, "hotspots": hotspots[["latitude", "longitude", "HCHO", "state", "cluster"]].fillna("N/A").to_dict(orient="records")}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+def get_hotspots(top_n: int = Query(50, ge=1, le=500), method: str = Query("any", pattern="^(pct|dbscan|iso|any)$"), min_hcho: float = Query(0.0, ge=0)):
+    unavailable("No reviewed hotspot dataset with source, observation time, and units is available.")
 
 
 @app.get("/explain", tags=["Explainability"])
-def get_explanations(city: str = Query("Delhi"), top_n: int = Query(10)):
-    fig_dir = BASE_DIR / "figures"
-    local_exp_path, global_fi_path = fig_dir / "local_explanations.json", fig_dir / "global_shap_importance.csv"
-    response = {"city": city, "status": "ok"}
-    if local_exp_path.exists():
-        with open(local_exp_path) as file: response["local_explanations"] = json.load(file)
-    if global_fi_path.exists():
-        response["global_feature_importance"] = pd.read_csv(global_fi_path).head(top_n).to_dict(orient="records")
-    else:
-        response["global_feature_importance"] = [{"feature": "pm25", "mean_abs_shap": 45.2}, {"feature": "aqi_lag1", "mean_abs_shap": 38.7}, {"feature": "no2", "mean_abs_shap": 22.1}, {"feature": "HCHO", "mean_abs_shap": 18.5}, {"feature": "fire_count", "mean_abs_shap": 12.3}, {"feature": "humidity", "mean_abs_shap": 9.8}, {"feature": "wind_speed", "mean_abs_shap": 8.4}, {"feature": "temperature", "mean_abs_shap": 6.7}][:top_n]
-    return response
+def get_explanations(city: str = Query("Delhi", min_length=1, max_length=80), top_n: int = Query(10, ge=1, le=50)):
+    unavailable("No explanation tied to a validated model artifact is available.")
 
 
 @app.post("/analyze", tags=["Agent"])
 def ai_analyze(req: AnalyzeRequest):
-    try:
-        from agent import analyze_location
-        analysis = analyze_location(city=req.city, aqi=req.aqi, pm25=req.pm25, pm10=req.pm10, no2=req.no2, so2=req.so2, co=req.co, o3=req.o3, hcho=req.hcho, temperature=req.temperature, humidity=req.humidity, wind_speed=req.wind_speed, fire_count=req.fire_count, date=req.date, use_mock=req.use_mock)
-        return {"city": req.city, "aqi": req.aqi, "analysis": analysis}
-    except Exception as exc:
-        logger.exception("/analyze error")
-        raise HTTPException(status_code=500, detail=str(exc))
+    if not req.use_mock:
+        unavailable("Provider analysis is not enabled in this educational release.")
+    return {
+        "city": req.city, "aqi": req.aqi,
+        "analysis": (
+            f"Entered AQI {req.aqi:g} ({_aqi_category(req.aqi)}). "
+            "These are operator-supplied values, not verified measurements. "
+            "They do not establish causes, forecasts, health safety, or current restrictions. "
+            "For current decisions consult official local advisories."
+        ),
+        "source": "User-entered illustrative inputs",
+        "is_demo": True,
+    }
 
 
 from urban_assistant import build_router, city_snapshot
