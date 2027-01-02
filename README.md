@@ -20,7 +20,7 @@ BharatAQI-X combines an India-focused air-quality dashboard with an urban assist
 cd backend
 python -m venv .venv
 # Activate the environment, then:
-pip install -r requirements.txt
+pip install -r requirements-reviewer.txt
 uvicorn app:app --reload --port 8000
 ```
 
@@ -74,4 +74,8 @@ data/                  Optional input and processed datasets
 
 ## Regression checks
 
-Run `python -m unittest discover -s tests -v` from the repository root after installing backend requirements, and `npm run test:entry` followed by `npm run build` from `frontend/`. The first checks assistant/map behavior with synthetic data only; the second verifies the React entrypoint and route mount contract. Live backend, sensor data, model validation, provider availability and browser integration are separate release gates.
+Run `python -m unittest discover -s tests -v` from the repository root after installing backend reviewer requirements, and `npm run test:entry` followed by `npm run build` from `frontend/`. The first checks assistant/map behavior with synthetic data only; the second verifies the React entrypoint and route mount contract. Live backend, sensor data, model validation, provider availability and browser integration are separate release gates.
+
+## Reviewer API boundary
+
+The prediction, forecasting, hotspot and explanation routes deliberately return HTTP 503 until a reviewed model or dataset with documented provenance is provided. The bundled UI charts remain labeled demonstrations; no live sensor or pretrained model is claimed. The analyst summarizes only user-provided illustrative inputs. Provider inference (including direct legacy `agent/agent.py` invocation) is disabled rather than falling back to invented analysis. See [reviewer verification](docs/REVIEWER_IMPLEMENTATION.md).
