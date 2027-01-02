@@ -41,3 +41,16 @@ test('assistant never merges sample AQI into missing dataset rows', async () => 
   assert.doesNotMatch(src, /INDIA_CITIES_MOCK\.find/);
   assert.match(src, /No observation timestamp/);
 });
+
+test('review atlas provides source-first navigation and real city controls', async () => {
+  const home = await read('../src/pages/Home.tsx');
+  const layout = await read('../src/components/Layout.tsx');
+  const css = await read('../src/assistant.css');
+  assert.match(home, /INDIA_CITIES_MOCK\s*\.filter/);
+  assert.match(home, /No matching example city/);
+  assert.match(home, /decorative, not a measurement/);
+  assert.match(home, /No verified observation time/);
+  assert.match(layout, /Skip to content/);
+  assert.match(layout, /aria-label="Main navigation"/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
+});
